@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Eros & Drive: 原始生命力深层测试</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 引入 html2canvas 用于将网页结果生成高清图片 -->
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --crt-green: #33ff00;
+            --crt-amber: #ffb000;
+            --primitive-red: #8a3324;
+            --primitive-red-hover: #a53d2b;
+            --cave-dark: #0c0b0b;
+            --bone-white: #e3dac9;
+        }
+
+        body {
+            background-color: var(--cave-dark);
+            font-family: 'Courier Prime', monospace;
+            color: var(--bone-white);
+            overflow-x: hidden;
+            /* 禁用移动端点击高亮，提升丝滑感 */
+            -webkit-tap-highlight-color: transparent; 
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(138, 51, 36, 0.1) 0%, transparent 60%),
+                url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+        }
+
+        /* 标题字体 */
+        .title-font {
+            font-family: 'Cinzel', serif;
+        }
+
+        /* CRT 扫描线效果 */
+        .crt::before {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 50;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .crt-glow {
+            text-shadow: 0 0 5px rgba(227, 218, 201, 0.4);
+        }
+
+        /* 原始壁画边框风格 */
+        .primitive-border {
+            border: 2px solid var(--primitive-red);
+            border-radius: 2px;
+            box-shadow: 0 0 15px rgba(138, 51, 36, 0.3);
+            position: relative;
+        }
+        
+        .primitive-border::after {
+            content: '';
+            position: absolute;
+            top: -5px; left: -5px; right: -5px; bottom: -5px;
+            border: 1px dashed var(--crt-amber);
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        /* 选项按钮动效 */
+        .option-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            /* 提升移动端点击响应 */
+            touch-action: manipulation;
+        }
+        
+        @media (hover: hover) {
+            .option-btn:hover:not(.selected) {
+                background-color: rgba(138, 51, 36, 0.2);
+                border-color: var(--primitive-red);
+            }
+        }
+
+        .option-btn:active {
+            transform: scale(0.98);
+        }
+
+        .option-btn.selected {
+            background-color: var(--primitive-red);
+            color: #000;
+            border-color: var(--primitive-red);
+            font-weight: bold;
+            box-shadow: 0 0 10px rgba(138, 51, 36, 0.5);
+        }
+        .option-btn.selected span.num { color: #000; }
+
+        /* 导航按钮 */
+        .nav-btn { touch-action: manipulation; }
+        .nav-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            border-color: #333;
+            color: #555;
+        }
+        @media (hover: hover) {
+            .nav-btn:not(:disabled):hover {
+                background-color: var(--bone-white);
+                color: #000;
+            }
+        }
+
+        /* 进度条动画 */
+        .progress-fill {
+            transition: width 0.3s ease-out;
+        }
+
+        /* 题目平滑过渡动画 */
+        #quiz-content-wrapper {
+            transition: opacity 0.15s ease-in-out;
+            opacity: 1;
+        }
+        #quiz-content-wrapper.faded {
+            opacity: 0;
+        }
+
+        /* 淡入动画 */
+        .fade-in {
+            animation: fadeIn 0.6s ease-in forwards;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 闪烁光标 */
+        .cursor-blink {
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* 维特鲁威人图腾背景 */
+        .vitruvian-bg {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='none' stroke='%238a3324' stroke-width='0.5' opacity='0.5'/%3E%3Crect x='15' y='15' width='70' height='70' fill='none' stroke='%23ffb000' stroke-width='0.5' opacity='0.4'/%3E%3Ccircle cx='50' cy='22' r='4' fill='none' stroke='%23e3dac9' stroke-width='0.8' opacity='0.7'/%3E%3Cline x1='50' y1='26' x2='50' y2='55' stroke='%23e3dac9' stroke-width='0.8' opacity='0.7'/%3E%3Cline x1='15' y1='32' x2='85' y2='32' stroke='%23e3dac9' stroke-width='0.8' opacity='0.7'/%3E%3Cline x1='50' y1='32' x2='20' y2='15' stroke='%23e3dac9' stroke-width='0.8' opacity='0.7'/%3E%3Cline x1='50' y1='32' x2='80' y2='15' stroke='%23e3dac9' stroke-width='0.8' opacity='0.7'/%3E%3Cline x1='50' y1='55' x2='35' y2='90' stroke='%23e3dac9' stroke-width='0.8' opacity='0.7'/%3E%3Cline x1='50' y1='55' x2='65' y2='90' stroke='%23e3dac9' stroke-width='0.8' opacity='0.7'/%3E%3Cline x1='50' y1='55' x2='22' y2='78' stroke='%23e3dac9' stroke-width='0.8' opacity='0.7'/%3E%3Cline x1='50' y1='55' x2='78' y2='78' stroke='%23e3dac9' stroke-width='0.8' opacity='0.7'/%3E%3Cline x1='50' y1='2' x2='50' y2='98' stroke='%238a3324' stroke-width='0.3' opacity='0.5' stroke-dasharray='1,1'/%3E%3Cline x1='2' y1='50' x2='98' y2='50' stroke='%238a3324' stroke-width='0.3' opacity='0.5' stroke-dasharray='1,1'/%3E%3C/svg%3E");
+            background-size: 85%;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        /* 雷达图发光增强 */
+        .radar-glow {
+            filter: drop-shadow(0 0 15px rgba(255, 176, 0, 0.4));
+        }
+
+        /* 用于生成图片时的包装容器样式，保证黑色背景纯正 */
+        #export-wrapper {
+            background-color: var(--cave-dark);
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(138, 51, 36, 0.1) 0%, transparent 60%),
+                url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+        }
+
+        /* 海报弹窗样式 */
+        #image-modal {
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        /* 隐藏滚动条使得移动端更整洁 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1a1a1a; }
+        ::-webkit-scrollbar-thumb { background: #8a3324; border-radius: 3px;}
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-3 sm:p-4 crt">
+
+    <div id="app-container" class="w-full max-w-4xl primitive-border bg-black/80 backdrop-blur-sm p-5 md:p-10 relative min-h-[600px] flex flex-col justify-center my-4 sm:my-8">
+        
+        <!-- 角落的进化论符号 (仅大屏显示) -->
+        <div class="absolute top-4 right-4 opacity-30 pointer-events-none hidden md:block">
+            <svg width="60" height="60" viewBox="0 0 100 100" fill="none" stroke="#e3dac9">
+                <path d="M50 10 C 20 10, 10 40, 10 50 C 10 80, 40 90, 50 90 C 60 90, 90 80, 90 50 C 90 20, 80 10, 50 10 Z" stroke-width="2" />
+                <path d="M50 10 L50 90 M10 50 L90 50" stroke-width="1" stroke-dasharray="4 4"/>
+                <circle cx="50" cy="50" r="20" stroke-width="1" />
+            </svg>
+        </div>
+
+        <!-- ================= 阶段 1: 欢迎页与暗码验证 ================= -->
+        <div id="welcome-screen" class="text-center space-y-5 md:space-y-6 fade-in">
+            <h1 class="text-4xl md:text-6xl title-font font-bold text-[#ffb000] tracking-wider mb-2 crt-glow">EROS &amp; DRIVE</h1>
+            <p class="text-[10px] md:text-xs tracking-[0.3em] uppercase text-[#8a3324]">Project: Darwinian Soul Analysis</p>
+            
+            <div class="my-6 text-left border-l-2 border-[#8a3324] pl-4 md:pl-6 space-y-4 max-w-xl mx-auto">
+                <p class="text-base md:text-lg leading-relaxed text-gray-200">
+                    “灵魂的欲望是命运的先知。”
+                </p>
+                <p class="text-xs md:text-sm opacity-80 leading-relaxed text-gray-400">
+                    性，不仅是繁衍的冲动，更是生命力的最原始形态。你的创造力、攻击性、野心与渴望，皆源于此。<br><br>
+                    我们将通过 **28 个极致情境模拟**，剥离现代文明的伪装，深入 5 大生命力维度，测量你体内那头“野兽”的苏醒程度。
+                </p>
+            </div>
+
+            <!-- 暗码输入模块 -->
+            <div class="mt-8 flex flex-col items-center">
+                <p class="text-xs text-[#8a3324] mb-2 font-bold tracking-widest">REQUIRES CLEARANCE CODE</p>
+                <input type="text" id="access-code" placeholder="请输入兑换码" class="bg-transparent border-b border-[#e3dac9] text-[#ffb000] text-center font-bold text-xl md:text-2xl uppercase focus:outline-none focus:border-[#ffb000] w-48 md:w-64 pb-2 mb-2 tracking-widest transition-colors rounded-none">
+                <p id="error-msg" class="text-red-600 text-xs tracking-widest hidden animate-pulse font-bold mt-1 mb-4">> ACCESS DENIED. UNAUTHORIZED BIOSIGNATURE.</p>
+            </div>
+
+            <button onclick="startQuiz()" class="group relative px-6 md:px-8 py-3 md:py-4 bg-transparent border border-[#e3dac9] text-[#e3dac9] font-bold text-lg md:text-xl active:bg-[#8a3324] md:hover:bg-[#8a3324] md:hover:border-[#8a3324] transition-all duration-300 mt-2">
+                <span class="relative z-10">INITIATE SEQUENCE [唤醒本能]</span>
+                <div class="absolute inset-0 h-full w-full bg-[#8a3324] transform scale-x-0 group-hover:scale-x-100 transition-transform origin-left duration-300 z-0 hidden md:block"></div>
+            </button>
+            
+            <p class="text-[10px] md:text-xs text-gray-500 mt-6">System Standby... <span class="cursor-blink">_</span></p>
+
+            <!-- 理论支撑说明 -->
+            <div class="mt-8 md:mt-10 border-t border-gray-800 pt-6 max-w-lg mx-auto opacity-70">
+                <p class="text-[9px] md:text-[10px] tracking-widest text-gray-500 uppercase mb-2">Theoretical Foundations</p>
+                <p class="text-[10px] md:text-xs text-gray-400">本测试底层架构基于 <span class="text-[#8a3324] font-bold">荣格分析心理学 (Jungian)</span> · <span class="text-[#ffb000] font-bold">进化心理学 (Evolutionary)</span> · <span class="text-[#e3dac9] font-bold">精神分析学派 (Psychoanalysis)</span> 联合构建</p>
+            </div>
+        </div>
+
+        <!-- ================= 阶段 2: 答题页 ================= -->
+        <div id="quiz-screen" class="hidden h-full flex flex-col fade-in">
+            <!-- 进度条 -->
+            <div class="w-full h-1 bg-gray-800 mb-6 flex items-center">
+                <div id="progress-bar" class="h-1 bg-[#ffb000] progress-fill" style="width: 0%"></div>
+            </div>
+
+            <div class="flex-grow flex flex-col justify-center">
+                <div class="mb-3 md:mb-4 text-[#8a3324] text-xs md:text-sm tracking-widest font-bold flex justify-between items-center">
+                    <span>QUERY <span id="q-number">01</span> / 28</span>
+                    <span id="q-dimension" class="text-gray-500 text-[10px] md:text-xs uppercase border border-gray-700 px-2 py-0.5 rounded opacity-70">Dimension</span>
+                </div>
+                
+                <!-- 包裹题目与选项，用于平滑渐变 -->
+                <div id="quiz-content-wrapper" class="flex flex-col flex-grow">
+                    <h2 id="q-text" class="text-base md:text-2xl font-bold mb-6 md:mb-8 leading-relaxed min-h-[90px] md:min-h-[100px] title-font crt-glow text-gray-100">
+                        加载中...
+                    </h2>
+
+                    <div class="grid grid-cols-1 gap-2.5 md:gap-4 mb-6" id="options-container">
+                        <!-- 选项由JS生成 -->
+                    </div>
+                </div>
+
+                <!-- 导航按钮 -->
+                <div class="flex justify-between mt-auto border-t border-gray-800 pt-4">
+                    <button id="btn-prev" onclick="navigate(-1)" class="nav-btn px-4 md:px-6 py-2 border border-gray-600 text-xs md:text-sm tracking-widest uppercase transition-colors">
+                        [<] 上一题
+                    </button>
+                    <button id="btn-next" onclick="navigate(1)" class="nav-btn px-4 md:px-6 py-2 border border-gray-600 text-xs md:text-sm tracking-widest uppercase transition-colors">
+                        下一题 [>]
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 阶段 3: 计算页 ================= -->
+        <div id="loading-screen" class="hidden text-center fade-in py-20">
+            <div class="w-12 h-12 md:w-16 md:h-16 border-4 border-[#8a3324] border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
+            <h3 class="text-lg md:text-xl text-[#ffb000] animate-pulse font-bold tracking-widest">ANALYZING PRIMAL DATA...</h3>
+            <div class="mt-4 font-mono text-xs md:text-sm text-gray-400 space-y-1" id="loading-text">
+                <p>Mapping biological drives...</p>
+            </div>
+        </div>
+
+        <!-- ================= 阶段 4: 结果页 ================= -->
+        <div id="result-screen" class="hidden fade-in relative">
+            <div id="export-wrapper" class="p-2 sm:p-4 md:p-6 rounded">
+                
+                <!-- 顶部版权/说明(仅在导出截图中显示) -->
+                <div class="text-center mb-6 hidden" id="watermark">
+                    <h2 class="text-2xl title-font font-bold text-[#ffb000] crt-glow">EROS & DRIVE</h2>
+                    <p class="text-[10px] tracking-widest text-[#8a3324]">DARWINIAN SOUL ANALYSIS RESULT</p>
+                </div>
+
+                <div class="border-b border-[#8a3324] pb-4 mb-6 flex justify-between items-end">
+                    <div>
+                        <p class="text-[10px] md:text-xs text-gray-400 uppercase tracking-widest">Subject Analysis Complete</p>
+                        <h2 class="text-2xl sm:text-3xl md:text-4xl text-[#ffb000] title-font font-bold mt-2 leading-tight" id="result-title"></h2>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-4xl sm:text-5xl font-bold text-[#e3dac9]" id="result-score">0</span>
+                        <span class="text-[10px] md:text-xs block text-[#8a3324]">ENERGY PTS</span>
+                    </div>
+                </div>
+
+                <div class="grid lg:grid-cols-12 gap-6 md:gap-8">
+                    <!-- 左侧：图谱与特征 -->
+                    <div class="lg:col-span-5 space-y-6">
+                        <div class="bg-black/60 p-3 md:p-4 border border-gray-800 relative">
+                            <h3 class="text-[#8a3324] font-bold mb-2 md:mb-4 uppercase text-xs md:text-sm tracking-widest flex items-center relative z-10">
+                                <span class="w-2 h-2 bg-[#ffb000] mr-2"></span> 能量网格雷达
+                            </h3>
+                            <!-- 维特鲁威人图腾背景容器 -->
+                            <div class="relative w-full aspect-square max-w-[280px] md:max-w-[320px] mx-auto vitruvian-bg">
+                                <canvas id="radarChart" class="relative z-10 radar-glow"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="bg-black/40 p-3 md:p-4 border border-gray-800">
+                            <h3 class="text-[#8a3324] font-bold mb-2 uppercase text-xs md:text-sm border-b border-gray-800 pb-1">驱动力特征</h3>
+                            <div id="result-traits" class="flex flex-wrap gap-1.5 md:gap-2 mt-3"></div>
+                        </div>
+                    </div>
+
+                    <!-- 右侧：解析与指南 -->
+                    <div class="lg:col-span-7 space-y-4 md:space-y-6">
+                        <div class="bg-black/40 p-4 md:p-5 border border-gray-800">
+                            <h3 class="text-[#8a3324] font-bold mb-2 md:mb-3 uppercase text-xs md:text-sm border-b border-gray-800 pb-2">深层原型解析</h3>
+                            <p id="result-desc" class="text-xs md:text-base leading-relaxed text-gray-300 text-justify"></p>
+                        </div>
+
+                        <div class="bg-[#1a0f0f] p-4 md:p-5 border-l-4 border-[#ffb000]">
+                            <h3 class="text-[#ffb000] font-bold mb-3 md:mb-4 uppercase tracking-wider text-xs md:text-sm flex items-center">
+                                <span class="text-base md:text-lg mr-2">⚡</span> 生命力进化指南 (Sublimation)
+                            </h3>
+                            <ul id="result-advice" class="space-y-3 md:space-y-4 text-xs md:text-sm text-gray-300">
+                                <!-- JS 填充 -->
+                            </ul>
+                        </div>
+
+                        <!-- 两性相处/亲密关系觉醒建议 -->
+                        <div class="bg-[#2a0a0a]/50 p-4 md:p-5 border-l-4 border-[#8a3324]">
+                            <h3 class="text-[#8a3324] font-bold mb-2 md:mb-3 uppercase tracking-wider text-xs md:text-sm flex items-center">
+                                <span class="text-base md:text-lg mr-2">🔥</span> 亲密关系与觉醒 (Eros)
+                            </h3>
+                            <p id="result-intimacy" class="text-xs md:text-base leading-relaxed text-[#e3dac9] text-justify"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 操作按钮（截图时会隐藏此区域） -->
+            <div id="action-buttons" class="mt-6 md:mt-8 flex flex-col sm:flex-row gap-3 md:gap-4 px-1">
+                <button onclick="downloadResultImage()" class="w-full sm:w-1/2 py-3 md:py-4 bg-[#8a3324] text-white hover:bg-[#a53d2b] transition-all uppercase font-bold text-sm md:text-base tracking-widest shadow-[0_0_10px_rgba(138,51,36,0.5)]">
+                    [⬇] 导出结果海报
+                </button>
+                <button onclick="resetQuiz()" class="w-full sm:w-1/2 py-3 md:py-4 border border-gray-600 text-gray-400 hover:text-black hover:bg-[#e3dac9] hover:border-[#e3dac9] transition-all uppercase font-bold text-sm md:text-base tracking-widest">
+                    REBOOT (重新测试)
+                </button>
+            </div>
+        </div>
+        
+        <!-- ================= 海报生成展示弹窗 (解决移动端下载拦截) ================= -->
+        <div id="image-modal" class="fixed inset-0 z-[100] bg-black/90 hidden flex-col items-center justify-center p-4 sm:p-6 transition-opacity duration-300 opacity-0">
+            <div class="text-center mb-3 md:mb-4 bg-black/50 p-3 rounded-lg border border-[#8a3324]">
+                <p class="text-[#ffb000] text-lg md:text-xl font-bold tracking-widest mb-1">【海报已生成】</p>
+                <p class="text-gray-300 text-xs md:text-sm animate-pulse">请 <span class="text-white font-bold bg-[#8a3324] px-1 rounded">长按下方图片</span> 或 <span class="text-white font-bold bg-[#8a3324] px-1 rounded">右键</span> 保存到本地相册</p>
+            </div>
+            
+            <div class="relative w-full max-w-[90vw] md:max-w-2xl max-h-[65vh] overflow-y-auto border border-[#8a3324] shadow-[0_0_20px_rgba(138,51,36,0.6)]">
+                <img id="generated-image" src="" alt="Result Poster" class="w-full h-auto block">
+            </div>
+            
+            <button onclick="closeImageModal()" class="mt-6 px-8 md:px-10 py-3 bg-[#e3dac9] text-black font-bold border border-[#e3dac9] active:scale-95 transition-all uppercase tracking-widest shadow-[0_0_15px_rgba(227,218,201,0.3)]">
+                关闭海报 (CLOSE)
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // 5大维度定义
+        const DIM = {
+            VITALITY: "生存意志 (Vitality)",
+            DOMINANCE: "支配欲望 (Dominance)",
+            RISK: "风险探索 (Exploration)",
+            CREATION: "创造破坏 (Creation)",
+            SENSORY: "感官敏锐 (Sensory)"
+        };
+
+        // 28道情境题 (含更新的两性深度情境题)
+        const questions = [
+            // 生存意志
+            { dim: DIM.VITALITY, text: "你在幽暗的森林中迷路，已饿了整整一天。突然，闻到远处飘来某种未知生物烤肉的香气：", options: [{label: "强忍饥饿，绕道而行，怀疑是致命陷阱", val: 1}, {label: "躲在暗处观察，等确认绝对安全再靠近", val: 2}, {label: "顺着香味潜行，手紧紧攥住武器准备抢夺", val: 4}, {label: "大脑一片空白，顺着本能狂奔向食物源", val: 5}] },
+            { dim: DIM.VITALITY, text: "暴风雨的夜晚，雷声震耳欲聋，你的洞穴外风雨交加：", options: [{label: "感到不安，尽量蜷缩在最深处祈祷天亮", val: 1}, {label: "强迫自己闭眼睡觉，以此逃避外界的混乱", val: 2}, {label: "觉得体内有种莫名的兴奋，静静注视着闪电", val: 4}, {label: "有一种冲进暴雨中大声咆哮、与雷声共鸣的冲动", val: 5}] },
+            { dim: DIM.VITALITY, text: "你的身体被束缚在一个狭小的空间里整整一天，终于被释放时，你的第一反应是：", options: [{label: "找个舒服的角落坐下，揉揉酸痛的肌肉", val: 1}, {label: "闭上眼深呼吸，庆幸自己终于获得了自由", val: 2}, {label: "快速走动，让血液沸腾，眼神开始搜寻四周", val: 4}, {label: "想要疯狂奔跑，或者猛烈地击碎眼前的一块石头", val: 5}] },
+            { dim: DIM.VITALITY, text: "你的大腿被荆棘深深划破，血流不止，但传说中的神圣猎物就在前方不远处：", options: [{label: "立刻放弃狩猎，包扎伤口返回，命最重要", val: 1}, {label: "停下来仔细处理伤口，哪怕猎物跑掉也认了", val: 2}, {label: "草草止血，咬紧牙关继续追踪", val: 4}, {label: "疼痛反而刺激了你的杀戮欲，抹了一把血狂暴地追上去", val: 5}] },
+            { dim: DIM.VITALITY, text: "你不慎落入了一个深坑陷阱，四周墙壁光滑，且天色已晚：", options: [{label: "绝望地坐在坑底大哭，等待命运的审判", val: 1}, {label: "保存体力，大声呼救，希望有人经过", val: 2}, {label: "不断尝试攀爬，即使指甲断裂也不停下", val: 4}, {label: "愤怒地像困兽一样疯狂攻击坑壁，直到双手鲜血淋漓", val: 5}] },
+            { dim: DIM.VITALITY, text: "当周围陷入绝对的黑暗和死寂，你只能听见自己剧烈的心跳声时：", options: [{label: "黑暗让你感到窒息和无助", val: 1}, {label: "强迫自己入睡以逃避这种孤独", val: 2}, {label: "心跳声让你意识到自己真实地活着，感到平静", val: 4}, {label: "这心跳像战鼓一样让你充满狂暴的能量，仿佛新王诞生", val: 5}] },
+
+            // 支配欲望
+            { dim: DIM.DOMINANCE, text: "你外出归来，发现一个陌生人正坐在你的篝火旁，吃着你的食物：", options: [{label: "退回阴影中，准备去寻找新的营地", val: 1}, {label: "保持距离大声质问，要求对方立刻离开", val: 2}, {label: "默默抽出武器，用眼神锁定对方的咽喉", val: 4}, {label: "不发一言直接扑上去，让他付出血的代价", val: 5}] },
+            { dim: DIM.DOMINANCE, text: "在群体的集会上，有人用极具挑衅和蔑视的眼神死死盯着你：", options: [{label: "移开视线，不想惹麻烦", val: 1}, {label: "回瞪一眼，然后拉开距离以防万一", val: 2}, {label: "毫不退缩地直视他的瞳孔，直到他先低头", val: 4}, {label: "迎着他的目光走过去，直接侵入他的安全距离", val: 5}] },
+            { dim: DIM.DOMINANCE, text: "在一场争夺资源（或交配权）的较量中，你发现对手比你高大得多：", options: [{label: "立刻认输，保全性命比繁衍更重要", val: 1}, {label: "试图用花言巧语或智谋让对方放弃", val: 2}, {label: "激发了强烈的斗志，准备利用地形死战到底", val: 4}, {label: "体型差距反而让你极度亢奋，你只想撕碎他", val: 5}] },
+            { dim: DIM.DOMINANCE, text: "经过一场残酷的争斗，你终于将死敌踩在脚下，此时你会：", options: [{label: "感到一阵后怕和疲惫，赶紧离开现场", val: 1}, {label: "仅仅夺走他的武器，饶他一命以示仁慈", val: 2}, {label: "在他身上留下你的标记，让他永远记住这种屈辱", val: 4}, {label: "发出震耳欲聋的胜利咆哮，享受绝对支配的狂喜", val: 5}] },
+            { dim: DIM.DOMINANCE, text: "部落首领当众对你下达了一个极度不合理且侮辱性的命令：", options: [{label: "低头顺从，首领的权威不可违抗", val: 1}, {label: "表面答应，私下里阳奉阴违", val: 2}, {label: "当场大声反驳，用逻辑和道理指出他的错误", val: 4}, {label: "直接走到他面前，露出獠牙，准备夺取首领之位", val: 5}] },
+            { dim: DIM.DOMINANCE, text: "当一个极具吸引力的人主动向你示弱，露出毫无防备的脆弱姿态（如修长的脖颈）时，你的第一直觉是：", options: [{label: "感到恐慌或不知所措，想要逃离这种过于紧密的距离", val: 1}, {label: "小心翼翼地安慰对方，克制自己的非分之想", val: 2}, {label: "感到一种强烈的保护欲，顺势将对方拥入怀中掌控局面", val: 4}, {label: "被这种脆弱极大地激发了施虐欲与征服欲，想要彻底占有对方", val: 5}] },
+
+            // 风险探索
+            { dim: DIM.RISK, text: "在悬崖的绝对边缘，生长着一颗散发着奇异香气的红色果实：", options: [{label: "看看就好，为了一个果子掉下去太愚蠢了", val: 1}, {label: "找根长树枝，小心翼翼地试着把它拨过来", val: 2}, {label: "身体悬空一半去够它，享受这种心跳加速的刺激", val: 4}, {label: "不顾一切地跳过去采摘，把生死交给直觉", val: 5}] },
+            { dim: DIM.RISK, text: "你面前出现了一个深不见底、时不时传出诡异风声的地下洞穴：", options: [{label: "立刻绕道走，黑暗中潜伏着死亡", val: 1}, {label: "在洞口做个标记，等以后有了火把和同伴再来", val: 2}, {label: "黑暗让你感到一种神秘的吸引力，你忍不住向里窥探", val: 4}, {label: "毫不犹豫地迈入黑暗，未知的危险正是你生命的燃料", val: 5}] },
+            { dim: DIM.RISK, text: "面临迁徙，两条路：一条是安全但漫长的荒漠，一条是布满猛兽的茂密丛林：", options: [{label: "坚决选择荒漠，生存的第一法则是活着", val: 1}, {label: "随大流，让首领去决定，自己跟在队伍中间", val: 2}, {label: "主张走丛林，危险意味着更多的猎物和机遇", val: 4}, {label: "独自一人率先冲入丛林，你渴望这种与死神共舞的感觉", val: 5}] },
+            { dim: DIM.RISK, text: "你被追杀，前方是一条深邃的峡谷，只有全力一跃才有50%的机会跳过去：", options: [{label: "放弃跳跃，转身跪地求饶寻找生机", val: 1}, {label: "转身背水一战，哪怕战死也不愿摔成肉泥", val: 2}, {label: "深吸一口气，估算风速和距离后起跳", val: 4}, {label: "大笑一声，毫不犹豫地跃入深渊，享受腾空的瞬间", val: 5}] },
+            { dim: DIM.RISK, text: "平静的草原生活日复一日，安全却毫无波澜，你的感受是：", options: [{label: "这正是梦寐以求的生活，感到无比满足", val: 1}, {label: "偶尔觉得无聊，但很快被安逸抚平", val: 2}, {label: "内心开始感到焦躁，渴望发生点什么打破平静", val: 4}, {label: "厌恶这种死气沉沉的和平，你宁愿亲手放一把野火", val: 5}] },
+
+            // 创造破坏
+            { dim: DIM.CREATION, text: "你在河滩上看到一座别人刚刚堆好的、完美无瑕的复杂石塔：", options: [{label: "小心翼翼地绕开，生怕碰坏了它", val: 1}, {label: "停下来欣赏一会它的结构，然后离开", val: 2}, {label: "想要在旁边堆一座更高、更复杂的石塔", val: 4}, {label: "有一种强烈的冲动想要一脚把它踹塌", val: 5}] },
+            { dim: DIM.CREATION, text: "当你手里第一次握住一把刚打磨好的、极其锋利的黑曜石匕首时：", options: [{label: "立刻把它收进兽皮套里，以免割伤自己", val: 1}, {label: "仔细端详它的光泽，惊叹于工具的精妙", val: 2}, {label: "忍不住拿它在树干上狠狠划几道口子", val: 4}, {label: "极度渴望立刻找到某种温血生物，感受刃口切开血肉的触感", val: 5}] },
+            { dim: DIM.CREATION, text: "一片枯黄的草原，而你手中正好有一簇还在燃烧的火种：", options: [{label: "立刻用泥土把火种扑灭，防止引发灾难", val: 1}, {label: "小心护着火种，把它带回营地煮食物", val: 2}, {label: "想象着火焰吞噬草原的壮观景象，久久注视", val: 4}, {label: "将火种扔进枯草，兴奋地看着毁灭与重生的烈火蔓延", val: 5}] },
+            { dim: DIM.CREATION, text: "看到杂乱无章的树枝和藤蔓，你的第一直觉是：", options: [{label: "太乱了，绕开这片区域", val: 1}, {label: "无视它们，继续走自己的路", val: 2}, {label: "开始在大脑里构思如何用它们编织一个陷阱", val: 4}, {label: "立刻动手将它们扯断、重组，造出一个全新的结构", val: 5}] },
+            { dim: DIM.CREATION, text: "你刚刚猎杀了一头巨兽，面对它庞大的尸体，除了吃，你还想：", options: [{label: "赶紧吃完离开，血腥味会引来其他捕食者", val: 1}, {label: "剥下它的皮毛作为御寒的衣物", val: 2}, {label: "拔下它最锋利的獠牙，做成项链戴在胸前炫耀", val: 4}, {label: "用它的鲜血在悬崖上画出粗犷的图腾，宣告你的神力", val: 5}] },
+
+            // 感官敏锐
+            { dim: DIM.SENSORY, text: "远方的部落传来了沉闷、快速且极具压迫感的战鼓声：", options: [{label: "感到极度恐慌，立刻寻找藏身之处", val: 1}, {label: "捂住耳朵，觉得这声音吵闹且令人心烦", val: 2}, {label: "呼吸开始变粗，肌肉不由自主地紧绷", val: 4}, {label: "血液开始沸腾，身体随着鼓点狂野地律动，想要加入狂欢", val: 5}] },
+            { dim: DIM.SENSORY, text: "当你赤脚踩在雨后泥泞、温热且散发着腐殖质腥味的泥土上时：", options: [{label: "觉得很脏，立刻想找地方把脚洗干净", val: 1}, {label: "尽量踮起脚尖，快步走过这片区域", val: 2}, {label: "感受到一种与大地连接的踏实感", val: 4}, {label: "故意把脚趾深深陷入烂泥中，享受这种原始的触觉", val: 5}] },
+            { dim: DIM.SENSORY, text: "你对气味的敏感度：如果在空气中闻到一丝陌生且带有些许麝香意味的气息：", options: [{label: "毫无察觉，或者觉得有点刺鼻", val: 1}, {label: "耸耸鼻子，好奇这是什么动物留下的", val: 2}, {label: "神经瞬间紧绷，像雷达一样开始搜索气味的来源", val: 4}, {label: "感受到一种本能的荷尔蒙冲动，产生强烈的探索或征服欲", val: 5}] },
+            { dim: DIM.SENSORY, text: "在极度饥饿后，你撕咬下第一口滴着油脂的烤肉，那一瞬间的感受是：", options: [{label: "终于不饿了，仅此而已", val: 1}, {label: "细嚼慢咽，品尝食物的味道", val: 2}, {label: "闭上眼睛，发出一声满足的叹息", val: 4}, {label: "大脑近乎狂喜，狼吞虎咽，甚至喉咙里发出护食的低吼", val: 5}] },
+            { dim: DIM.SENSORY, text: "在极其狭窄、昏暗的躲避处，一个散发着强烈荷尔蒙气息的同类被迫与你肌肤相贴：", options: [{label: "感到极其不自在，拼命往墙角缩以保持物理距离", val: 1}, {label: "保持僵硬不动，试图通过深呼吸平复加速的心跳", val: 2}, {label: "闭上眼睛，享受这种体温交融和气味带来的隐秘战栗", val: 4}, {label: "产生一种强烈的、想要直接啃咬对方脖颈的原始冲动", val: 5}] },
+            { dim: DIM.SENSORY, text: "站在万丈深渊的边缘往下看的瞬间，你的心底闪过一丝什么念头？", options: [{label: "极度恐慌，腿软得只能趴在地上往后退", val: 1}, {label: "心跳加速，立刻转过身远离边缘", val: 2}, {label: "闭上眼睛，感受那种悬于生死一线的微弱眩晕", val: 4}, {label: "一种极其诡异的诱惑声在耳边低语：跳下去，拥抱深渊", val: 5}] }
+        ];
+
+        // 页面初始化打乱题目
+        let randomizedQuestions = [...questions].sort(() => Math.random() - 0.5);
+
+        // 8大原型及详尽心理学建议
+        const archetypes = [
+            {
+                name: "磐石沉睡者 (The Stone Sleeper)",
+                range: [0, 42],
+                desc: "你的原始生命力（Eros）处于极深的休眠或冰封状态。在进化树上，你采取了最保守的生存策略：最小化能量消耗，避免一切潜在的风险与冲突。你是一个高度理性、甚至有些情感疏离的人。现代文明的社会规训（超我）在你身上取得了压倒性的胜利，几乎完全压制了代表本能的‘本我’。这种状态赋予了你极高的安全系数，但也抽干了生命本该有的激情与色彩。",
+                traits: ["防御性闭环", "极度抑制", "低欲望", "理性过载", "能量淤堵"],
+                advice: [
+                    "【感官破冰】每周进行三次冷水浴（坚持1-2分钟），强制唤醒皮层神经和生存本能。",
+                    "【物理宣泄】选择一项高强度的对抗运动（如拳击、散打），即使是对着沙袋，也要学习释放攻击性。",
+                    "【打破节律】引入断食（Fasting）循环，感受真实的饥饿感，再用一顿丰盛的红肉打破它，体会食物的原始快感。",
+                    "【声音释放】在车内或无人的空旷地带，尝试用丹田发力，进行不受控制的大声咆哮。",
+                    "【大地链接】在安全的自然环境中，脱掉鞋袜，赤足走在泥土或草地上，重建身体与大地的感官连接。",
+                    "【无序破坏】拿废弃的纸箱或陶瓷，在安全的环境下用物理力量将其彻底砸碎，体验破坏带来的多巴胺分泌。",
+                    "【剥夺视觉】尝试在完全黑暗的房间里进食或洗澡，强迫其他感官（触觉、嗅觉、听觉）代偿并敏锐化。",
+                    "【火焰凝视】点燃一根蜡烛，在黑暗中死死盯住跳动的火苗10分钟，唤醒基因深处对火的原始记忆。"
+                ],
+                intimacy: "你需要极大的安全感才能释放自我。建议尝试“感官剥夺”式的前戏（如使用眼罩蒙眼），刻意切断理性视觉的控制，让身体的触觉本能接管大脑。在安全的伴侣面前，试着放下理智的羞耻感，学习在亲密接触中主动发出原始的呼吸声或低吟，这是打破你内心坚冰的第一步。"
+            },
+            {
+                name: "洞穴守望者 (The Cave Watcher)",
+                range: [43, 60],
+                desc: "你拥有基础的生存驱动力，但缺乏向外扩张的进攻性。在原始部落中，你不是狩猎猛兽的勇士，而是守卫火种和洞穴的观察者。你的性能量（Libido）是向内收敛的，往往转化为对安全感的追求和对领地的防御。你极其敏感，能在第一时间嗅到危险，但你的第一反应永远是退缩而非迎战。你害怕失去控制，因此过度谨小慎微。",
+                traits: ["高度警觉", "防御性占有", "规避冲突", "温和收敛", "边界感强"],
+                advice: [
+                    "【眼神博弈】在日常交流中刻意练习眼神接触（Eye Contact），要求自己绝不先于对方移开视线。",
+                    "【微型冒险】每天做一件让你感到轻微不适或不确定的小事（如向陌生人搭话，走完全陌生的夜路）。",
+                    "【领地宣誓】当别人无意间侵犯你的物理空间或心理边界时，立刻用坚定、低沉的声音说“不”，不再讨好。",
+                    "【力量训练】通过大重量的力量训练（如硬拉、深蹲），提高体内睾酮素（无论男女）的基础水平，增强底气。",
+                    "【直觉试错】每周设定一天为“直觉日”，完全放弃逻辑分析，仅凭第一感觉做决定并承担后果。",
+                    "【能量投射】学习用肢体语言占据更多空间（Manspreading或开阔的站姿），不再让自己在人群中显得隐形。",
+                    "【主动冲突】在接下来的三天里，故意在一家餐厅或商店提出一个合理但稍微有些麻烦的要求，并坚持到底。",
+                    "【野性装扮】在日常穿搭中隐秘地加入一件带有野兽纹理或粗糙质感的物品（如原皮带、骨饰），作为心理暗示。"
+                ],
+                intimacy: "你往往在亲密关系中过度讨好或防御，将精力耗费在“照顾对方感受”上。建议在高度信任的伴侣面前，沟通并尝试一次“绝对自私”的体验。在这段时间里，剥离超我（社会道德）的束缚，只关注并索取自己的生理快感。当你不再害怕失控时，你的性能量才会真正苏醒。"
+            },
+            {
+                name: "深根古木 (The Deep Root)",
+                range: [61, 78],
+                desc: "你的生命力如同一棵扎根极深的古树，虽然缺乏火山喷发式的爆发力，但拥有极其惊人的韧性和耐力。你体内的原始冲动被很好地驯化和转化了，形成了一种滋养型的生命能量。在面对生存危机时，你不会狂暴，而是展现出顽强的忍耐力。然而，过度追求稳定让你失去了生命的‘峰值体验’，你的性驱力显得过于平静和可预测。",
+                traits: ["绝对稳固", "超强耐力", "滋养型能量", "缺乏爆点", "被动承受"],
+                advice: [
+                    "【引入混乱】有意识地打破你完美运作的日程表，来一次没有任何计划的即兴旅行。",
+                    "【亲密主导】在亲密关系或性体验中，尝试暂时抛弃温和的姿态，主动要求并扮演占据绝对主导权的角色。",
+                    "【节奏刺激】戴上耳机，让BPM超过140的狂野音乐（如部落打击乐、重金属）冲击你的感官神经。",
+                    "【规则背叛】在不伤害他人的前提下，故意打破一项你平时严格遵守的“死板规矩”，享受轻微的禁忌感。",
+                    "【愤怒具象化】当你感到不满时，不要再将其内化消化，学习用带有攻击性的词汇精准地表达出你的愤怒。",
+                    "【狂野创作】进行一次不讲究章法、极度弄脏双手的艺术创作（如徒手颜料涂抹、粗犷陶土雕塑）。",
+                    "【极限拉扯】参与一次拔河或类似的对抗性角力，去真切感受“肌肉撕裂般想要赢”的物理拉扯感。",
+                    "【气味觉醒】摒弃工业香水，寻找带有泥土、雪松或麝香等极具大地和动物气息的精油，刺激边缘系统。"
+                ],
+                intimacy: "你的性模式可能过于温和、规律且按部就班。为了找回狂野的悸动，建议引入“角色扮演”机制，或打破常规的空间界限（例如在非卧室的私密区域）。人为制造出轻微的“禁忌感”和“失控感”，用打破秩序的刺激来引爆你体内深藏的耐力与热情。"
+            },
+            {
+                name: "御风行者 (The Wind Walker)",
+                range: [79, 94],
+                desc: "你的生命能量是流动的、发散的，充满了对未知的好奇。你拥有极高的风险探索欲（Exploration），对新奇的事物有着近乎贪婪的嗅觉。然而，你的问题在于能量无法聚焦。你的欲望像风一样难以捕捉，常常在创造与毁灭之间快速切换。你可能会有很多浪漫的性幻想或宏大的计划，但很难长期投入去狩猎一只真正的‘巨兽’。",
+                traits: ["高探索欲", "善变不居", "灵动发散", "创造力强", "缺乏聚焦"],
+                advice: [
+                    "【能量锚定】学习内观（Vipassana）或站桩，将飘散在头部和四肢的游离能量，强制向下沉淀聚集于丹田。",
+                    "【延迟满足】尝试进行为期一周的‘多巴胺戒断’（远离短平快娱乐），将性能量储蓄起来。",
+                    "【枯燥试炼】选择一件极其枯燥但需要长期坚持的物理劳作，强迫自己像老牛一样耕耘，磨练意志的持久度。",
+                    "【感官剥夺】体验一次感官剥夺舱（漂浮舱），在失去所有外部刺激的情况下，直面自己内心的空洞与焦躁。",
+                    "【深度升华】将你的好奇心从宽泛的‘浅尝辄止’收束，选定一个高难度的技能，将其作为性冲动的唯一输出管道。",
+                    "【具象物化】不要只停留在头脑中的幻想，必须亲手用物质材料建造或打造出一个可见的、实体的作品。",
+                    "【沉浸深潜】尝试自由潜水或长时间的憋气训练，在缺氧的边缘体会生存本能对身体的绝对接管。",
+                    "【单点爆破】把你那几十个未完成的计划全部划掉，只留下一个，用最野蛮、最粗暴的方式在一周内把它砸出来。"
+                ],
+                intimacy: "你很容易对长期、一成不变的性关系感到乏味。建议引入“坦陀罗（Tantra）”的密宗理念。在性爱中，刻意放慢节奏，将注意力从单纯追求高潮转移到能量的长时间流动上。通过极慢的深呼吸同步与凝视，将你发散的欲望锚定在当下的深刻连接中。"
+            },
+            {
+                name: "生命长河 (The River of Life)",
+                range: [95, 110],
+                desc: "你拥有极其健康、旺盛且平衡的生命力。在弗洛伊德的模型中，你的‘本我’与‘超我’达成了完美的和解，形成了一个强大的‘自我’。你既保留了在丛林中竞争的獠牙，又懂得在文明社会中优雅地进食。你的性能量源源不断地转化为事业的野心、对家人的保护欲以及蓬勃的创造力。你是真正的中流砥柱。",
+                traits: ["完美平衡", "高转化率", "建设性野心", "从容进取", "能量丰沛"],
+                advice: [
+                    "【突破阈值】你当前的系统已经完美闭环，但想要进化，必须人为制造一次危机，去挑战你认为不可能完成的体能极限。",
+                    "【能量辐射】你的个人能量已经溢出，不要独享，开始尝试成为群体中的绝对领袖，去影响和吞噬其他人的意志。",
+                    "【精微控制】探索坦陀罗（Tantra）或高级气功，学习如何不通过发泄，而是在体内循环和强化高阶的性能量。",
+                    "【直面阴影】深入研究荣格心理学中的‘阴影（Shadow）’理论，寻找并接纳你潜意识中那些连你自己都不敢直视的黑暗面。",
+                    "【混沌管理】在你的生活系统中引入一小块‘绝对自由、绝对免责’的混沌区域，允许自己在这个区域内做最野蛮的野兽。",
+                    "【死亡凝视】开始进行关于死亡的冥想（向死而生），将其转化为更深层次、更纯粹的生存动力。",
+                    "【精神献祭】去接触那些正在经历巨大痛苦或死亡的场景（如做临终关怀志愿者），用最真实的生命边缘体验来淬炼心智。",
+                    "【反向压榨】当你觉得今天已经耗尽最后一丝力气时，强迫自己再多做哪怕5个俯卧撑，去触碰那个“隐藏的能量储备库”。"
+                ],
+                intimacy: "你的性关系已经非常健康平衡，但如果想向更深层次探索，可以挑战更狂野的边缘。建议尝试“权力交换（Power Dynamics）”，在绝对信任的前提下，通过轻度的身体束缚或角色扮演，交出或夺取绝对的身体控制权，体验极致的臣服或毫无道德负担的支配快感。"
+            },
+            {
+                name: "地心熔岩 (The Magma Core)",
+                range: [111, 122],
+                desc: "极其危险且充满魅力。你的体内涌动着极高密度的狂热能量（Libido & Mortido的混合体），但由于某种原因，这些能量被一层厚厚的地壳（极强的社会规则认知或自我克制）死死压制着。你外表看起来可能异常冷静甚至冷酷，但内心时刻在寻找喷发的裂缝。如果不为你体内的破坏欲和统治欲找到合法的出口，它迟早会反噬你的精神系统。",
+                traits: ["高压抑制", "内核狂热", "随时爆发", "压抑的攻击性", "危险边缘"],
+                advice: [
+                    "【合法破坏】必须立刻找到高强度的创造性出口，这个出口必须带有‘颠覆’和‘破坏’属性（如硬核摇滚乐、进行破坏性创新的创业）。",
+                    "【绝对坦诚】停止向自己撒谎。找一个绝对安全的对象或日记，写下你内心深处最黑暗、最暴力的性幻想和权力渴望。",
+                    "【极限呼吸】尝试全息呼吸法（Holotropic Breathwork）或极度深呼吸引发的过度换气，合法释放潜意识压抑的情绪风暴。",
+                    "【铁笼格斗】参加有规则的竞技性格斗，将你潜藏的攻击性和对鲜血的渴望，在八角笼中合乎道德地倾泻出去。",
+                    "【权力游戏】在绝对自愿且安全的前提下（如BDSM心理探索），去探索和释放你在现实中必须克制的绝对支配欲。",
+                    "【秩序重构】你的毁灭冲动很强，试着将其转化为“先破后立”的能量：去拆解一台机器，去推翻一个旧流程，然后重建它。",
+                    "【高空坠落】去体验一次蹦极或跳伞，让那种绝对失控和自由落体的恐惧，瞬间抽空你的控制欲，随后迎来彻底的释放。",
+                    "【禁忌书写】用非惯用手，在一张纸上写下你最忌讳、最害怕别人知道的三个欲望，然后用火将它烧成灰烬。"
+                ],
+                intimacy: "你体内压抑着极强的破坏欲和狂热。在高度信任且绝对知情同意的伴侣面前，建议探索边缘游戏（Primal Play）。通过粗暴的推搡、撕咬、抓痕或合法的轻度痛感刺激，将你的攻击性转化为极致的性张力。这种狂暴的宣泄不仅能带来巨大快感，还能拯救你即将崩盘的神经系统。"
+            },
+            {
+                name: "荒野君王 (The Wild Sovereign)",
+                range: [123, 134],
+                desc: "你是一头彻底觉醒的丛林猛兽。你的支配欲（Dominance）和领地意识极度膨胀。在你眼中，世界只有两种状态：你统治的领土，和即将被你征服的土地。你的生命力表现为对他人的绝对压制和对环境的强力掌控。你是天生的阿尔法（Alpha），散发着强烈的荷尔蒙与危险气息。你的欲望直接、露骨且不容拒绝。",
+                traits: ["绝对支配", "征服欲", "阿尔法气场", "冷酷执行", "极度傲慢"],
+                advice: [
+                    "【降维慈悲】力量达到顶峰时，最大的挑战是克制。学习‘服务型领导’，将残暴的征服欲转化为对弱者的庇护与赋能。",
+                    "【战略孤立】定期让自己完全远离人群和权力中心，进入荒野独处，防止在无尽的权力游戏中迷失本性。",
+                    "【消融自我】尝试深度的内观冥想，甚至是合法的致幻体验（如死藤水文化），去体验‘自我（Ego）’被击碎的感觉，克服傲慢。",
+                    "【智力博弈】单纯的肉体和权力征服已不能满足你，去寻找那些能全方位碾压你的高智商对手，进行烧脑的战略博弈。",
+                    "【培育死敌】不要轻易杀死你的竞争对手。试着像养蛊一样去培养他们，只有强大的猎物才能配得上你的利齿。",
+                    "【跨界臣服】选择一个你完全不擅长、且无法用力量征服的领域（如弹奏古典乐器、照顾脆弱的动物），学习谦卑。",
+                    "【匿名善举】利用你的庞大资源做一件极具影响力的事情，但绝对不留下任何你的名字，体会不被顶礼膜拜的力量。",
+                    "【猎手蛰伏】在下一个你想立刻拿下并炫耀的目标面前，强行按下暂停键，蛰伏一个月，享受像毒蛇般耐心等待的掌控感。"
+                ],
+                intimacy: "你在生活中习惯了征服和主导，性往往不自觉地成为你宣誓权力的延伸。为了获得真正的灵魂释放，建议你在性爱中尝试“绝对臣服（Submissive）”。卸下坚硬的阿尔法（Alpha）盔甲，允许伴侣把你绑起来或完全掌控节奏。体验这种放下所有防御、将自己全盘托出的脆弱，会给你带来前所未有的战栗与震撼。"
+            },
+            {
+                name: "烈日顶掠者 (The Solar Apex)",
+                range: [135, 140],
+                desc: "万里挑一的绝对异常体。你就是生命力火焰本身的具象化，如同尼采笔下蔑视一切道德枷锁的‘超人（Übermensch）’。你的体内融合了最纯粹的创造力与最恐怖的破坏欲。你早已脱离了对基本生存和世俗权力的渴望，你渴望的是吞噬一切、燃烧一切。这种近乎神性的狂热，如果方向错误，将是一场灾难；如果方向正确，你将改变人类的版图。",
+                traits: ["无限能量", "无畏生死", "神性狂热", "道德免疫", "创造/毁灭同体"],
+                advice: [
+                    "【宏大愿景】你体内的核聚变能量需要一个足够庞大的反应炉。你必须找到一个值得你奉献一生的宏大愿景，否则你会被虚无感逼疯。",
+                    "【绝对悲悯】你的能量过于耀眼和灼热，极易烧毁身边试图靠近你的人。你必须像神明一样修炼绝对的悲悯心，学会收敛辐射。",
+                    "【斯多葛苦行】不要成为欲望的奴隶。通过极端的斯多葛主义苦行（如放弃所有物质享受），证明你随时可以掌控这股力量。",
+                    "【遗产构建】肉体终将腐朽，开始思考如何将你狂暴的生命力注入到某种制度、哲学或组织架构中，实现精神的永生。",
+                    "【凝视深渊】你离疯狂只有一线之隔。保持极其清醒的自我觉察，当你凝视深渊准备跃下时，必须清楚地知道自己是为了飞行。",
+                    "【颠覆系统】不要在旧有规则里争夺第一，你的宿命是亲手摧毁那些腐朽、低效的旧世界系统，并在灰烬中重铸规则。",
+                    "【能量反哺】从世俗的争夺中抽身，去大自然中种一棵树或拯救一个濒死的生物，将毁灭的能量转化为纯粹的生机。",
+                    "【虚空对话】在雷暴天气或绝对死寂的荒漠中独处一夜，不要带任何电子设备，只与这个粗暴的世界以及你自己的神性对话。"
+                ],
+                intimacy: "性对你而言早已超越了肉体快感，而是宇宙能量的吞噬与交融。你必须寻找一个足够坚韧、能承受你庞大能量且不被你轻易“烧毁”的伴侣。在性爱巅峰中，尝试进行毫无闪躲的“灵魂凝视（Soul Gazing）”。在肉体狂欢、一切道德感解体的瞬间，保持绝对清醒的眼神锁定，完成两股极致生命力的核聚变。"
+            }
+        ];
+
+        let currentQIndex = 0;
+        let userAnswers = new Array(28).fill(null); 
+        let radarChartInstance = null;
+        let transitionTimeout = null; // 用于防抖控制
+
+        // DOM 元素缓存
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const loadingScreen = document.getElementById('loading-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const qText = document.getElementById('q-text');
+        const qNumber = document.getElementById('q-number');
+        const qDimension = document.getElementById('q-dimension');
+        const optionsContainer = document.getElementById('options-container');
+        const progressBar = document.getElementById('progress-bar');
+        const btnPrev = document.getElementById('btn-prev');
+        const btnNext = document.getElementById('btn-next');
+        const imageModal = document.getElementById('image-modal');
+        const quizContentWrapper = document.getElementById('quiz-content-wrapper');
+
+        // ================= 核心流程控制 =================
+
+        function startQuiz() {
+            // 暗码验证逻辑
+            const accessCode = document.getElementById('access-code').value.trim().toUpperCase();
+            if (accessCode !== 'POWERX') {
+                const errorMsg = document.getElementById('error-msg');
+                errorMsg.classList.remove('hidden');
+                // 触发震动提示（移动端适用）
+                if(navigator.vibrate) navigator.vibrate(200); 
+                errorMsg.style.animation = 'none';
+                setTimeout(() => errorMsg.style.animation = '', 10);
+                return;
+            }
+
+            // 进入答题
+            document.getElementById('error-msg').classList.add('hidden');
+            welcomeScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            renderQuestion();
+        }
+
+        function resetQuiz() {
+            if (transitionTimeout) {
+                clearTimeout(transitionTimeout);
+                transitionTimeout = null;
+            }
+
+            // 重置状态
+            currentQIndex = 0;
+            userAnswers = new Array(28).fill(null);
+            randomizedQuestions = [...questions].sort(() => Math.random() - 0.5);
+            
+            document.getElementById('access-code').value = '';
+            document.getElementById('error-msg').classList.add('hidden');
+
+            if (radarChartInstance) {
+                radarChartInstance.destroy();
+                radarChartInstance = null;
+            }
+
+            resultScreen.classList.add('hidden');
+            welcomeScreen.classList.remove('hidden');
+
+            // 强制重绘画
+            welcomeScreen.classList.remove('fade-in');
+            void welcomeScreen.offsetWidth; 
+            welcomeScreen.classList.add('fade-in');
+        }
+
+        // ================= 答题渲染与交互 =================
+
+        function renderQuestion() {
+            const q = randomizedQuestions[currentQIndex];
+            
+            // 加入平滑褪去过渡
+            quizContentWrapper.classList.add('faded');
+
+            setTimeout(() => {
+                qNumber.innerText = String(currentQIndex + 1).padStart(2, '0');
+                qDimension.innerText = q.dim;
+                qText.innerText = q.text;
+                optionsContainer.innerHTML = '';
+                
+                // 渲染选项
+                q.options.forEach((opt, idx) => {
+                    const isSelected = userAnswers[currentQIndex] && userAnswers[currentQIndex].val === opt.val;
+                    
+                    const btn = document.createElement('button');
+                    btn.className = `option-btn w-full p-3 md:p-4 border border-[#e3dac9] text-left text-[#e3dac9] flex items-center group ${isSelected ? 'selected' : ''}`;
+                    btn.innerHTML = `
+                        <span class="num font-bold font-mono mr-3 md:mr-4 text-gray-500 group-hover:text-[#ffb000]">0${idx + 1}</span>
+                        <span class="flex-grow text-xs md:text-base leading-relaxed">${opt.label}</span>
+                        <div class="w-2 h-2 bg-[#8a3324] opacity-0 group-hover:opacity-100 transform rotate-45 ml-2 md:ml-4 flex-shrink-0 ${isSelected ? 'opacity-100 bg-[#000]' : ''}"></div>
+                    `;
+                    // 绑定选择事件
+                    btn.onclick = () => selectOption(opt.val, q.dim);
+                    optionsContainer.appendChild(btn);
+                });
+
+                // 更新底部导航状态
+                btnPrev.disabled = currentQIndex === 0;
+                btnNext.disabled = userAnswers[currentQIndex] === null;
+
+                // 更新顶部进度条
+                const progress = ((currentQIndex) / randomizedQuestions.length) * 100;
+                progressBar.style.width = `${progress}%`;
+
+                // 移除褪去样式，实现淡入
+                quizContentWrapper.classList.remove('faded');
+            }, 120); // 极速切换延迟
+        }
+
+        function selectOption(val, dim) {
+            // 防抖：清除上一次的悬停延时跳题
+            if (transitionTimeout) {
+                clearTimeout(transitionTimeout);
+            }
+
+            userAnswers[currentQIndex] = { val, dim };
+            
+            // 无需重刷整个DOM，直接对当前选项进行UI状态修改（实现零延迟的点击反馈）
+            const buttons = optionsContainer.querySelectorAll('button');
+            buttons.forEach((btn, index) => {
+                if(randomizedQuestions[currentQIndex].options[index].val === val) {
+                    btn.classList.add('selected');
+                    btn.querySelector('.w-2').classList.add('opacity-100', 'bg-[#000]');
+                } else {
+                    btn.classList.remove('selected');
+                    btn.querySelector('.w-2').classList.remove('opacity-100', 'bg-[#000]');
+                    btn.querySelector('.w-2').classList.add('bg-[#8a3324]');
+                }
+            });
+            btnNext.disabled = false;
+
+            // 短暂延迟后自动滑向下一题
+            transitionTimeout = setTimeout(() => {
+                transitionTimeout = null;
+                if (currentQIndex < randomizedQuestions.length - 1) {
+                    currentQIndex++;
+                    renderQuestion();
+                } else {
+                    // 到达最后一题时，触发校验进入结果
+                    checkAndSubmit();
+                }
+            }, 150); // 极致丝滑的 150 毫秒过渡时间
+        }
+
+        function navigate(direction) {
+            // 人为干预导航时，立刻清除自动跳转机制
+            if (transitionTimeout) {
+                clearTimeout(transitionTimeout);
+                transitionTimeout = null;
+            }
+
+            if (direction === -1 && currentQIndex > 0) {
+                currentQIndex--;
+                renderQuestion();
+            } else if (direction === 1 && currentQIndex < randomizedQuestions.length - 1 && userAnswers[currentQIndex] !== null) {
+                currentQIndex++;
+                renderQuestion();
+            } else if (direction === 1 && currentQIndex === randomizedQuestions.length - 1 && userAnswers[currentQIndex] !== null) {
+                checkAndSubmit();
+            }
+        }
+
+        // ================= 数据校验与结果生成 =================
+        
+        // 核心安全校验：确保没有因为跳题导致 null 存在
+        function checkAndSubmit() {
+            const firstUnansweredIndex = userAnswers.findIndex(ans => ans === null);
+            
+            if (firstUnansweredIndex !== -1) {
+                // 如果发现有未答题目，强行拉回并阻断结算，彻底消灭 undefined 报错
+                currentQIndex = firstUnansweredIndex;
+                renderQuestion();
+                return;
+            }
+            
+            showLoading();
+        }
+
+        function showLoading() {
+            quizScreen.classList.add('hidden');
+            loadingScreen.classList.remove('hidden');
+            
+            document.getElementById('loading-text').innerHTML = ''; 
+            
+            const loadingTexts = [
+                "Quantifying Vitality Baseline...",
+                "Mapping Dominance Hierarchy...",
+                "Calculating Risk Tolerance...",
+                "Evaluating Creative Destruction...",
+                "Synthesizing Archetype Identity..."
+            ];
+            
+            let step = 0;
+            const interval = setInterval(() => {
+                if(step < loadingTexts.length) {
+                    document.getElementById('loading-text').innerHTML += `<p>> ${loadingTexts[step]}</p>`;
+                    step++;
+                }
+            }, 500);
+
+            setTimeout(() => {
+                clearInterval(interval);
+                calculateAndShowResult();
+            }, 3000); // 模拟运算耗时
+        }
+
+        function calculateAndShowResult() {
+            let totalScore = 0;
+            const dimScores = {
+                [DIM.VITALITY]: { score: 0, max: 0 },
+                [DIM.DOMINANCE]: { score: 0, max: 0 },
+                [DIM.RISK]: { score: 0, max: 0 },
+                [DIM.CREATION]: { score: 0, max: 0 },
+                [DIM.SENSORY]: { score: 0, max: 0 }
+            };
+
+            userAnswers.forEach((ans, i) => {
+                // 二次安全保险
+                if (!ans) return; 
+
+                const dim = randomizedQuestions[i].dim;
+                totalScore += ans.val;
+                dimScores[dim].score += ans.val;
+                dimScores[dim].max += 5; 
+            });
+
+            loadingScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+
+            // 匹配测试者原型
+            let archetype = archetypes[0];
+            for (let arch of archetypes) {
+                if (totalScore >= arch.range[0] && totalScore <= arch.range[1]) {
+                    archetype = arch;
+                    break;
+                }
+            }
+
+            // 渲染数据
+            document.getElementById('result-title').innerText = archetype.name;
+            document.getElementById('result-score').innerText = totalScore;
+            document.getElementById('result-desc').innerText = archetype.desc;
+            document.getElementById('result-intimacy').innerText = archetype.intimacy;
+
+            document.getElementById('result-traits').innerHTML = archetype.traits.map(t => 
+                `<span class="px-2 md:px-3 py-1 bg-[#8a3324]/80 text-[#e3dac9] border border-[#ffb000]/30 text-[10px] md:text-xs font-bold uppercase tracking-wider">${t}</span>`
+            ).join('');
+
+            document.getElementById('result-advice').innerHTML = archetype.advice.map((a, i) => 
+                `<li class="flex items-start pb-2 border-b border-gray-800 last:border-0"><span class="text-[#ffb000] mr-2 md:mr-3 font-mono">0${i+1}</span><span class="leading-relaxed">${a}</span></li>`
+            ).join('');
+
+            drawRadarChart(dimScores);
+        }
+
+        function drawRadarChart(scores) {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            
+            // 安全转化百分比避免除 0 (NaN) 导致图表白屏
+            const dataValues = [
+                scores[DIM.VITALITY].max > 0 ? (scores[DIM.VITALITY].score / scores[DIM.VITALITY].max) * 100 : 0,
+                scores[DIM.DOMINANCE].max > 0 ? (scores[DIM.DOMINANCE].score / scores[DIM.DOMINANCE].max) * 100 : 0,
+                scores[DIM.RISK].max > 0 ? (scores[DIM.RISK].score / scores[DIM.RISK].max) * 100 : 0,
+                scores[DIM.CREATION].max > 0 ? (scores[DIM.CREATION].score / scores[DIM.CREATION].max) * 100 : 0,
+                scores[DIM.SENSORY].max > 0 ? (scores[DIM.SENSORY].score / scores[DIM.SENSORY].max) * 100 : 0
+            ];
+
+            if (radarChartInstance) {
+                radarChartInstance.destroy();
+            }
+
+            // 兼容移动端的较小字体
+            const fontSize = window.innerWidth < 768 ? 10 : 13;
+
+            radarChartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['生存意志', '支配欲望', '风险探索', '创造破坏', '感官敏锐'],
+                    datasets: [{
+                        label: '能量强度',
+                        data: dataValues,
+                        backgroundColor: 'rgba(138, 51, 36, 0.5)',
+                        borderColor: '#ffb000',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#8a3324',
+                        pointBorderColor: '#ffb000',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#ffb000',
+                        pointRadius: window.innerWidth < 768 ? 3 : 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(255, 176, 0, 0.4)' },
+                            grid: { color: 'rgba(255, 176, 0, 0.25)', circular: true },
+                            pointLabels: { 
+                                color: '#e3dac9', 
+                                font: { family: 'Courier Prime', size: fontSize, weight: 'bold' }
+                            },
+                            ticks: { display: false, min: 0, max: 100, stepSize: 20 }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(0,0,0,0.8)',
+                            titleFont: { family: 'Courier Prime' },
+                            bodyFont: { family: 'Courier Prime' },
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.raw.toFixed(1)}% 潜能激活`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ================= 海报生成与下载 (防拦截处理) =================
+        function downloadResultImage() {
+            const btn = document.querySelector('#action-buttons button');
+            const originalBtnText = btn.innerText;
+            btn.innerText = "生成图像中 (GENERATING)...";
+            btn.disabled = true;
+
+            const targetElement = document.getElementById('export-wrapper');
+            const watermark = document.getElementById('watermark');
+            const actionButtons = document.getElementById('action-buttons');
+
+            // 渲染前：显现水印，隐藏按钮
+            watermark.classList.remove('hidden');
+            actionButtons.style.display = 'none';
+
+            // 给予 150ms 延迟，确保页面 CSS 重绘完成再截图
+            setTimeout(() => {
+                html2canvas(targetElement, {
+                    backgroundColor: '#0c0b0b',
+                    scale: window.devicePixelRatio > 1 ? window.devicePixelRatio : 2, // 确保移动端高清
+                    useCORS: true, 
+                    logging: false
+                }).then(canvas => {
+                    // 恢复原本的 UI 状态
+                    watermark.classList.add('hidden');
+                    actionButtons.style.display = 'flex';
+                    btn.innerText = originalBtnText;
+                    btn.disabled = false;
+
+                    // 获取生成的 Base64 高清图片
+                    const imgData = canvas.toDataURL('image/png');
+                    
+                    // 将图片投射到移动端弹窗，解决 iframe 下直接下载失效的问题
+                    const imgNode = document.getElementById('generated-image');
+                    imgNode.src = imgData;
+                    
+                    imageModal.classList.remove('hidden');
+                    imageModal.classList.add('flex');
+                    
+                    // 添加微小延迟使得淡入效果生效
+                    setTimeout(() => {
+                        imageModal.classList.remove('opacity-0');
+                        imageModal.classList.add('opacity-100');
+                    }, 50);
+
+                    // 在环境允许的电脑端，仍然保留备用的自动下载请求
+                    try {
+                        const link = document.createElement('a');
+                        link.download = `Eros_Drive_Result_${Date.now()}.png`;
+                        link.href = imgData;
+                        link.click();
+                    } catch (e) {
+                        console.log("Auto-download handled gracefully, user will manual-save via modal.");
+                    }
+
+                }).catch(err => {
+                    console.error("生成海报失败:", err);
+                    watermark.classList.add('hidden');
+                    actionButtons.style.display = 'flex';
+                    btn.innerText = "生成失败，请重试";
+                    btn.disabled = false;
+                });
+            }, 150);
+        }
+
+        function closeImageModal() {
+            imageModal.classList.remove('opacity-100');
+            imageModal.classList.add('opacity-0');
+            // 等待淡出动画完成后真正隐藏节点
+            setTimeout(() => {
+                imageModal.classList.add('hidden');
+                imageModal.classList.remove('flex');
+                document.getElementById('generated-image').src = ''; // 释放内存
+            }, 300);
+        }
+    </script>
+</body>
+</html>
